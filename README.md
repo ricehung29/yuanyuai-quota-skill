@@ -166,6 +166,12 @@ API 嘅 `Access-Control-Allow-Origin` 鎖定為 `https://yuanyuaicloud.cn`，所
 
 ## Changelog
 
+### 2026-12-03 — 密鑰衛生
+
+- 加 `.gitignore`：`.env`、`*.key`、`yuanyuai_key`、`secrets/` 一律唔入 repo
+- 加 `.env.example` 做樣板（唔含真 key）
+- 腳本輸出改用 `mask_key()`：只印 `sk-••••••nms8`，唔再露 8–12 字元明文
+
 ### 2026-12-02 — 網頁面板回歸（本機 relay）
 
 - 新增 `--serve`：本機 relay + 一次性 token，繞過 CORS 用返 `docs/index.html`

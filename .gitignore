@@ -1,0 +1,16 @@
+# secrets
+.env
+.env.*
+*.env
+!.env.example
+
+# saved keys / local config
+yuanyuai_key
+*.key
+secrets/
+
+# OS
+.DS_Store
+
+# local logs / scratch
+*.log

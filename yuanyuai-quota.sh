@@ -49,6 +49,13 @@ pct_of() {
     fi
 }
 
+# ---- 遮蔽展示（永遠唔印出可還原嘅片段）----
+mask_key() {
+    local k="$1"
+    [[ -z "$k" ]] && { echo "--"; return; }
+    echo "${k:0:3}••••••${k: -4}"
+}
+
 # ---- 讀取已儲存 Key ----
 load_key() {
     if [[ -f "$CONFIG_FILE" ]]; then
@@ -321,7 +328,7 @@ interactive_mode() {
     local saved_key
     saved_key=$(load_key || true)
     if [[ -n "$saved_key" ]]; then
-        echo -e "${DIM}已儲存 Key: ${saved_key:0:8}...${NC}"
+        echo -e "${DIM}已儲存 Key: $(mask_key "$saved_key")${NC}"
         echo -e "按 Enter 使用已儲存 Key，或輸入新 Key: "
         read -r input_key
         if [[ -z "$input_key" ]]; then
@@ -615,7 +622,7 @@ main() {
     fi
 
     if [[ "$DRY_RUN" == "true" ]]; then
-        echo -e "${DIM}[DRY RUN] 會用 Key: ${api_key:0:12}...${NC}"
+        echo -e "${DIM}[DRY RUN] 會用 Key: $(mask_key "$api_key")${NC}"
         echo -e "${DIM}[DRY RUN] 查詢 ${API_BASE}/api/query-quota${NC}"
         exit 0
     fi
