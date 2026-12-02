@@ -163,7 +163,10 @@ render_quota() {
 
     # 狀態指示
     local dot_color dot_text
-    if (( $(echo "$pct_int >= 90" | bc -l) )); then
+    if [[ "$expiredTime" != "-1" && "$expiredTime" != "null" ]] && (( $(date +%s) > expiredTime )); then
+        dot_color="${RED}●${NC}"
+        dot_text="${RED}❌ 已過期${NC}"
+    elif (( $(echo "$pct_int >= 90" | bc -l) )); then
         dot_color="${RED}●${NC}"
         dot_text="${RED}⚠ 即將耗盡${NC}"
     elif (( $(echo "$pct_int >= 65" | bc -l) )); then
@@ -286,7 +289,9 @@ render_quota() {
     # AI 摘要
     echo ""
     echo -e "  ${BOLD}💡 摘要${NC}"
-    if (( $(echo "$pct_int >= 90" | bc -l) )); then
+    if [[ "$expiredTime" != "-1" && "$expiredTime" != "null" ]] && (( $(date +%s) > expiredTime )); then
+        echo -e "  ${RED}此 Key 已過期，需要續費或更換新 Key。${NC}"
+    elif (( $(echo "$pct_int >= 90" | bc -l) )); then
         echo -e "  ${RED}已消耗 ${pct}%，即將達到上限。目前倍率 ×${currentMultiplier} 加速消耗中。${NC}"
     elif (( $(echo "$pct_int >= 65" | bc -l) )); then
         echo -e "  ${YELLOW}已消耗 ${pct}%。倍率 ×${currentMultiplier}，請留意請求頻率。${NC}"
@@ -347,6 +352,79 @@ monitor_mode() {
         echo -e "\n${DIM}下次刷新: ${interval} 秒後...${NC}"
         sleep "$interval"
     done
+}
+
+# ---- 本地轉發（瀏覽器被 CORS 封鎖時用）----
+# 官方 API 只允許 Origin: https://yuanyuaicloud.cn，靜態頁面無法直接查詢。
+# 呢個模式喺本機起一個細細嘅 server，只轉發 /api/query-quota，並用一次性 token 綁定 key，
+# 令任何網頁就算搵到 port 都偷唔到 key。
+serve_mode() {
+    local api_key="$1" port="${2:-8787}"
+    local token
+    token=$(openssl rand -hex 16 2>/dev/null || date +%s%N | shasum | cut -c1-32)
+
+    command -v python3 >/dev/null || { echo -e "${RED}❌ 需要 python3${NC}"; exit 1; }
+
+    echo -e "${CYAN}🔗 本地面板已啟動${NC}"
+    echo -e "   ${BOLD}http://127.0.0.1:${port}/?relay=${token}${NC}"
+    echo -e "${DIM}   貼上呢條連結開瀏覽器；Ctrl+C 停止${NC}\n"
+
+    YUANYUAI_API_KEY="$api_key" YUANYUAI_RELAY_TOKEN="$token" YUANYUAI_PORT="$port" python3 -c '
+import http.server, json, os, urllib.request, socketserver, ssl
+
+# python.org builds ship no CA bundle, so verify against certifi when present
+try:
+    import certifi
+    CTX = ssl.create_default_context(cafile=certifi.where())
+except Exception:
+    CTX = ssl.create_default_context()
+
+KEY = os.environ["YUANYUAI_API_KEY"]; TOKEN = os.environ["YUANYUAI_RELAY_TOKEN"]; PORT = int(os.environ["YUANYUAI_PORT"])
+API = "https://yuanyuaicloud.cn/api/query-quota"
+KEY = KEY[3:] if KEY.lower().startswith("sk-") else KEY
+UI = os.path.join(os.path.dirname(os.path.abspath("yuanyuai-quota.sh")), "docs", "index.html")
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, code, body, ctype="application/json"):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body if isinstance(body, bytes) else body.encode())
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.end_headers()
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            try: self._send(200, open(UI, "rb").read(), "text/html; charset=utf-8")
+            except OSError: self._send(404, json.dumps({"success": False, "message": "docs/index.html 唔見咗"}))
+            return
+        if path != "/api/query-quota":
+            self._send(404, json.dumps({"success": False, "message": "not found"})); return
+        auth = self.headers.get("Authorization", "")
+        if auth != "Bearer " + TOKEN:
+            self._send(403, json.dumps({"success": False, "message": "relay token 無效"})); return
+        try:
+            req = urllib.request.Request(API, headers={"Authorization": "Bearer " + KEY, "Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=15, context=CTX) as r:
+                self._send(r.status, r.read())
+        except urllib.error.HTTPError as e:
+            self._send(e.code, e.read())
+        except Exception as e:
+            self._send(502, json.dumps({"success": False, "message": str(e)}))
+
+socketserver.TCPServer.allow_reuse_address = True
+with socketserver.TCPServer(("127.0.0.1", PORT), H) as srv:
+    srv.serve_forever()
+'
 }
 
 # ---- Hook 模式 ----
@@ -467,6 +545,18 @@ main() {
             --hook)
                 mode="hook"
                 ;;
+            --serve)
+                shift
+                port="${1:-8787}"
+                api_key=$(load_key || true)
+                if [[ -z "$api_key" ]]; then
+                    echo -e "${RED}❌ 未找到已儲存嘅 API Key${NC}"
+                    echo -e "${DIM}請先用 --save 儲存，或直接傳入 Key${NC}"
+                    exit 1
+                fi
+                serve_mode "$api_key" "$port"
+                exit 0
+                ;;
             --interval|-i)
                 shift
                 interval="${1:-30}"
@@ -483,6 +573,7 @@ main() {
                 echo "  yuanyuai-quota.sh --oneline         # 單行輸出 (百分比)"
                 echo "  yuanyuai-quota.sh --hook            # Hook 模式 (超過 30% 提醒)"
                 echo "  yuanyuai-quota.sh --interval 30     # 監控模式"
+                echo "  yuanyuai-quota.sh --serve [port]    # 本地網頁面板 (繞過 CORS)"
                 exit 0
                 ;;
             --dry-run)

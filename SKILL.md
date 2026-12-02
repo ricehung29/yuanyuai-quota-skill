@@ -16,6 +16,7 @@ description: 即時查詢同監控 YuanyuAI API Key 嘅用量限制 (rate limit 
 - `/yuanyuai-quota --oneline` — 單行輸出（百分比 + 速率 + 重置倒數）
 - `/yuanyuai-quota --hook` — Hook 模式（用於自動提醒）
 - `/yuanyuai-quota --interval 30` — 每 30 秒自動刷新監控
+- `/yuanyuai-quota --serve [port]` — 本機網頁面板（繞過 CORS，預設 port 8787）
 - `/yuanyuai-quota --help` — 顯示完整幫助
 
 ## 自動用量提醒（推薦）
@@ -75,8 +76,16 @@ Content-Type: application/json
 
 官方面板：`https://yuanyuaicloud.cn/query-quota`
 
-> GitHub Pages 舊面板已停用：API CORS 鎖定為 `https://yuanyuaicloud.cn`，第三方 domain 嘅瀏覽器請求會被封鎖。
-> CLI / skill 用 `curl`，唔受 CORS 限制，繼續可用。
+> API CORS 鎖定為 `https://yuanyuaicloud.cn`，第三方 domain 嘅瀏覽器請求會被封鎖。
+> CLI / skill 用 `curl`，唔受 CORS 限制。
+
+想用網頁面板就開本機 relay：
+
+```bash
+./yuanyuai-quota.sh --serve        # 印出 http://127.0.0.1:8787/?relay=<token>
+```
+
+Key 只留喺本機 server，瀏覽器只拿到一次性 token；只 bind `127.0.0.1`。
 
 ## Key 儲存位置
 

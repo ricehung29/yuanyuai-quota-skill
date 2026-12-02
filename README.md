@@ -84,6 +84,7 @@ Claude Code 會自動由 `.claude/skills/<name>/SKILL.md` 載入，用 `/yuanyua
 | `/yuanyuai-quota --check` | 完整報告 |
 | `/yuanyuai-quota --oneline` | 單行輸出 |
 | `/yuanyuai-quota --interval 30` | 監控模式（預設每 30 秒刷新，官方建議值） |
+| `/yuanyuai-quota --serve [port]` | 本機網頁面板（繞過 CORS，見下方） |
 
 ## 自動用量提醒
 
@@ -137,8 +138,23 @@ Claude Code 會自動由 `.claude/skills/<name>/SKILL.md` 載入，用 `/yuanyua
 
 官方面板：[`https://yuanyuaicloud.cn/query-quota`](https://yuanyuaicloud.cn/query-quota)
 
-> 本 repo 嘅 GitHub Pages 舊面板已停用 —— API 嘅 `Access-Control-Allow-Origin` 鎖定為 `https://yuanyuaicloud.cn`，第三方 domain 嘅瀏覽器請求會被封鎖。`docs/index.html` 現時只做轉向。
-> CLI / skill 唔受影響：`curl` 唔受 CORS 限制。
+### 本機面板（`--serve`）
+
+API 嘅 `Access-Control-Allow-Origin` 鎖定為 `https://yuanyuaicloud.cn`，所以 GitHub Pages 上面嘅
+`docs/index.html` 直接 fetch 一定會被瀏覽器攔截（`curl` 唔受影響）。想用網頁面板就開本機 relay：
+
+```bash
+./yuanyuai-quota.sh --serve          # 預設 port 8787
+./yuanyuai-quota.sh --serve 9000     # 自訂 port
+```
+
+佢會印出一條 `http://127.0.0.1:8787/?relay=<token>` 連結，貼落瀏覽器就見到完整面板。
+
+- Key 只留喺本機 server，瀏覽器手上只有一次性 token —— 網頁攞唔到 Key
+- 只 bind `127.0.0.1`，其他機連唔到
+- Token 每次重開都唔同；`Ctrl+C` 停止
+
+> GitHub Pages 版本仍然保留，但只會顯示提示橫額叫你用 `--serve` 或官方面板。
 
 ## 安全
 
@@ -149,6 +165,12 @@ Claude Code 會自動由 `.claude/skills/<name>/SKILL.md` 載入，用 `/yuanyua
 - 唔會被 git 追蹤
 
 ## Changelog
+
+### 2026-12-02 — 網頁面板回歸（本機 relay）
+
+- 新增 `--serve`：本機 relay + 一次性 token，繞過 CORS 用返 `docs/index.html`
+- 面板修正：真實套餐名（`group`）、`rateLimit: 0` 顯示「不限量」、已過期 Key 顯示 ❌
+- CLI 狀態點同摘要會顯示「已過期」
 
 ### 2026-11-11 — 解除封存，skill 回歸 ✅
 
