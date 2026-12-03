@@ -17,6 +17,8 @@ description: 即時查詢同監控 YuanyuAI API Key 嘅用量限制 (rate limit 
 - `/yuanyuai-quota --hook` — Hook 模式（用於自動提醒）
 - `/yuanyuai-quota --interval 30` — 每 30 秒自動刷新監控
 - `/yuanyuai-quota --serve [port]` — 本機網頁面板（繞過 CORS，預設 port 8787）
+- `/yuanyuai-quota --dry-run` — 只印會用邊個 Key（已遮蔽），唔查 API
+- `/yuanyuai-quota --version` — 顯示版本
 - `/yuanyuai-quota --help` — 顯示完整幫助
 
 ## 自動用量提醒（推薦）
@@ -89,17 +91,48 @@ Key 只留喺本機 server，瀏覽器只拿到一次性 token；只 bind `127.0
 
 ## cc-switch 用量範本
 
-去 `https://ricehung29.github.io/yuanyuai-quota-skill/cc-switch/` 揀好顯示方式，複製生成出嘅 JS，
-貼落 cc-switch「用量查詢 → 自訂範本」。
+**範本產生器**：`https://ricehung29.github.io/yuanyuai-quota-skill/cc-switch/`
+揀好「卡片數字」同「顯示邊幾行」，複製生成出嘅 JS，貼落 cc-switch「用量查詢 → 自訂範本」。
 
-- 端點：`GET {{baseUrl}}/api/query-quota`（YuanyuAI 冇 `/api/usage`）
-- `{{baseUrl}}` = `https://yuanyuaicloud.cn`，`{{apiKey}}` = 使用者 Key
-- 卡片只印 `unit` + 一個數字：範本回傳兩筆資料（5小時、每週），窗口名放入 `unit` 先見到標籤
-- 可揀剩餘 / 已用 × 次數 / 百分比；`已用` 模式唔回 `remaining`，否則 cc-switch 寫「餘額」
+設定：
 
-## Key 儲存位置
+| 欄位 | 值 |
+|---|---|
+| 範本 | 自訂 |
+| 貼上 | 產生器複製出嚟嘅整段 JS |
+| `{{baseUrl}}` | `https://yuanyuaicloud.cn` |
+| `{{apiKey}}` | 使用者張卡嘅 Key（cc-switch 自動代入） |
+| 查詢間隔 | 1 分鐘（官方建議 30 秒亦可） |
 
-- 路徑: `~/.config/peanutking/yuanyuai_key`
-- 權限: `chmod 600`（僅 owner 可讀寫）
-- 安全: 不在 repo 內，唔會被 git 追蹤
-- 自動儲存: 首次使用時自動儲存，之後可用 `--check` 或 `--oneline` 直接查詢
+範本內部開關（生成後可直接改）：
+
+```js
+var VALUE = "left-count";  // left-count | left-percent | used-count | used-percent
+var ROWS  = "both";        // both | window | weekly
+```
+
+cc-switch 卡片嘅硬限制（`UsageFooter.tsx` `planLine`）：
+
+- 只印 `unit` + 一個數字 → `planName`／`extra` 唔會出現，所以窗口名要塞入 `unit`
+- 有 `remaining` 就一定寫「餘額」→ `已用` 模式必須完全唔回 `remaining`
+- 進度條用 `remaining/total` 畫，冇 `remaining` 就滿；顏色（綠／橙／紅）由 cc-switch 固定
+- 回傳 array 就會出多行，每行策略都行得通
+
+端點：`GET {{baseUrl}}/api/query-quota`（YuanyuAI 冇 `/api/usage`）。
+cc-switch 係 Rust 發請求，唔受 CORS 限制。
+
+## Key 來源
+
+取 Key 次序（先到先用）：
+
+1. `--save sk-xxxx` / 位置參數
+2. `~/.config/peanutking/yuanyuai_key`（`chmod 600`，唔入 repo）
+3. `$YUANYUAI_API_KEY` 環境變數
+
+```bash
+export YUANYUAI_API_KEY=sk-xxxx
+./yuanyuai-quota.sh --oneline
+```
+
+只在 TTY 下才會彈互動輸入；hook／script 冇 Key 會直接報錯，唔會卡住。
+所有輸出經 `mask_key()` 遮蔽（`sk-••••••nms8`），唔會印完整 Key。

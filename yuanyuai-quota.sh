@@ -10,6 +10,11 @@
 #   ./yuanyuai-quota.sh --oneline         # 單行輸出
 #   ./yuanyuai-quota.sh --hook            # Hook 模式 (超過 30% 提醒)
 #   ./yuanyuai-quota.sh --interval 30     # 每 30 秒自動刷新
+#   ./yuanyuai-quota.sh --serve [port]    # 本機網頁面板 (繞過 CORS)
+#
+# Key 來源（先到先用）:
+#   1. --save / 位置參數        2. ~/.config/peanutking/yuanyuai_key
+#   3. $YUANYUAI_API_KEY 環境變數
 # ====================================================
 
 set -euo pipefail
@@ -19,6 +24,7 @@ CONFIG_FILE="$HOME/.config/peanutking/yuanyuai_key"
 CACHE_FILE="$HOME/.config/peanutking/yuanyuai_cache"
 CACHE_TTL=900  # 15 分鐘
 DRY_RUN=false
+VERSION="1.0.0"
 
 # ---- 顏色 ----
 RED='\033[0;31m'
@@ -60,6 +66,8 @@ mask_key() {
 load_key() {
     if [[ -f "$CONFIG_FILE" ]]; then
         cat "$CONFIG_FILE"
+    elif [[ -n "${YUANYUAI_API_KEY:-}" ]]; then
+        echo "$YUANYUAI_API_KEY"
     fi
 }
 
@@ -569,6 +577,10 @@ main() {
                 interval="${1:-30}"
                 mode="monitor"
                 ;;
+            --version|-V)
+                echo "yuanyuai-quota.sh $VERSION"
+                exit 0
+                ;;
             --help|-h)
                 echo "YuanyuAI API Key 用量查詢工具"
                 echo ""
@@ -581,6 +593,11 @@ main() {
                 echo "  yuanyuai-quota.sh --hook            # Hook 模式 (超過 30% 提醒)"
                 echo "  yuanyuai-quota.sh --interval 30     # 監控模式"
                 echo "  yuanyuai-quota.sh --serve [port]    # 本地網頁面板 (繞過 CORS)"
+                echo "  yuanyuai-quota.sh --dry-run         # 只印將用邊個 Key (已遮蔽)，唔查 API"
+                echo "  yuanyuai-quota.sh --version         # 顯示版本"
+                echo ""
+                echo "環境變數:"
+                echo "  YUANYUAI_API_KEY=sk-xxxx            # 冇存過 Key 時嘅 fallback"
                 exit 0
                 ;;
             --dry-run)
@@ -598,9 +615,12 @@ main() {
         hook_mode
     fi
 
-    # 如果冇 key，嘗試互動模式
-    if [[ -z "$api_key" ]]; then
+    # 冇 key：TTY 先問人，唔係 TTY 就直接用已存 Key / $YUANYUAI_API_KEY
+    if [[ -z "$api_key" && -t 0 ]]; then
         api_key=$(interactive_mode)
+    fi
+    if [[ -z "$api_key" ]]; then
+        api_key=$(load_key || true)
     fi
 
     # 確保有 key

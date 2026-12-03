@@ -10,6 +10,9 @@
 
 ## What's New
 
+- **2026-12-03 · cc-switch 範本產生器** — 新頁面 [`docs/cc-switch/`](https://ricehung29.github.io/yuanyuai-quota-skill/cc-switch/)：
+  揀「剩餘／已用 × 次數／百分比」同「邊幾行」，即刻生成可貼入 cc-switch 嘅 JS；離線測試加至 5 個 case
+- **2026-12-03 · 密鑰衛生** — `.env` 入 `.gitignore`，輸出用 `mask_key()` 遮蔽；新增 `$YUANYUAI_API_KEY` 環境變數支援同 `--version`
 - **2026-11-11 · 解除封存** — 官方 API 查詢恢復，repo 重新上線（詳見 [Changelog](#changelog)）
 - **API 查詢回歸** — 官方已開放 `GET /api/query-quota`（免登入，只需 `Authorization: Bearer`），skill 解除封存
 - **週限額顯示** — 新增 `weeklyLimit` / `weeklyBilled` / `nextWeeklyReset` 支援（週限月卡、svip 計劃）
@@ -136,20 +139,45 @@ Claude Code 會自動由 `.claude/skills/<name>/SKILL.md` 載入，用 `/yuanyua
 
 ## cc-switch 用量查詢範本
 
-cc-switch 嘅「用量查詢 → 自訂範本」可以直接用本 repo 嘅 `/api/query-quota`：
+cc-switch（[farion1231/cc-switch](https://github.com/farion1231/cc-switch)）嘅「用量查詢 → 自訂範本」
+可以直接用本 repo 嘅 `/api/query-quota`，喺供應商卡片上面顯示 5 小時同每週額度。
 
-1. 去 [`cc-switch/` 範本產生器](https://ricehung29.github.io/yuanyuai-quota-skill/cc-switch/) 揀好顯示方式
-2. 複製生成出嘅 JS，貼入範本（揀 **自訂**）
-3. `{{baseUrl}}` = `https://yuanyuaicloud.cn`，`{{apiKey}}` = 你嘅 Key
-4. 逾時 10 秒，查詢間隔 1 分鐘（官方建議 30 秒亦可）
+### 設定步驟
 
-cc-switch 嘅卡片淨係印 `unit` + 一個數字；`planName` / `extra` 唔會印喺卡片上面（extra 淨係喺懸停提示）。
-所以範本會回傳**兩筆資料**（5小時、每週各一筆），並將窗口名放入 `unit`，卡片先會見到「次 · 5小時」同「次 · 每週」兩行。
+1. 開[範本產生器](https://ricehung29.github.io/yuanyuai-quota-skill/cc-switch/)，揀好兩樣：
+   - **卡片數字**：`剩餘 · 次數` / `剩餘 · 百分比` / `已用 · 次數` / `已用 · 百分比`
+   - **顯示邊幾行**：`5小時 + 每週` / `只顯示 5 小時` / `只顯示每週`
+2. 按 **複製**，攞到成段 JS
+3. cc-switch → 供應商 → 編輯 → 「用量查詢」
+   - 範本：揀 **自訂**
+   - 貼上整段 JS
+   - `{{baseUrl}}` = `https://yuanyuaicloud.cn`
+   - `{{apiKey}}` = 你張卡嘅 Key（cc-switch 自己會代入，唔需要喺範本寫死）
+   - 查詢間隔：`1 分鐘`（官方建議 30 秒亦可）
+4. 存檔，卡片右上角就會見到兩行額度
 
-可以揀：剩餘 / 已用 × 次數 / 百分比，以及顯示邊幾行。`已用` 模式唔回傳 `remaining`，
-cc-switch 先會寫「已使用：」而唔係「餘額」。到期同兩邊詳情放喺 `extra`。
+### 點解要生成範本，唔可以直接寫？
+
+cc-switch 嘅卡片渲染邏輯（`src/components/UsageFooter.tsx` `planLine`）有幾個硬限制：
+
+| 限制 | 影響 | 範本點應對 |
+|---|---|---|
+| 卡片只印 `unit` + 一個數字 | `planName`、`extra` 唔會出現喺卡片 | 回傳**兩筆** UsageData（5小時／每週各一），窗口名塞入 `unit` |
+| 有 `remaining` 就寫「餘額」，冇先寫「已使用」 | 「已用」模式會被寫成「餘額」 | 已用模式**完全唔回** `remaining` |
+| 進度條一律用 `remaining / total` 畫 | 冇 `remaining` 就畫滿 | 要條有意思就揀「剩餘」；顏色由 cc-switch 固定（綠／<20% 橙／0% 紅），範本改唔到 |
+| 多筆資料嘅 `detail` 會 join 埋一齊 | 兩行數字容易睇亂 | 每行自己嘅 detail 排最前 |
+
+### 範本入面嘅兩個開關
+
+生成之後仲可以直接改，唔需要再開網頁：
+
+```js
+var VALUE = "left-count";  // left-count | left-percent | used-count | used-percent
+var ROWS  = "both";        // both | window | weekly
+```
 
 唔用 `/api/usage`（POST）—— YuanyuAI 冇嗰個端點，只認 `GET /api/query-quota`。
+cc-switch 用 Rust 發請求，唔受瀏覽器 CORS 限制，所以唔需要 `--serve` relay。
 
 ## Web UI
 
@@ -173,6 +201,21 @@ API 嘅 `Access-Control-Allow-Origin` 鎖定為 `https://yuanyuaicloud.cn`，所
 
 > GitHub Pages 版本仍然保留，但只會顯示提示橫額叫你用 `--serve` 或官方面板。
 
+## Key 來源
+
+按以下次序取 Key，先到先用：
+
+1. `--save sk-xxxx` 或直接傳入位置參數
+2. `~/.config/peanutking/yuanyuai_key`
+3. `$YUANYUAI_API_KEY` 環境變數（適合 CI／一次性 shell）
+
+```bash
+export YUANYUAI_API_KEY=sk-xxxx
+./yuanyuai-quota.sh --oneline        # 唔會再問你 Key
+```
+
+只有喺終端機（TTY）執行時先會彈互動輸入；喺 hook／script 入面冇 Key 就直接報錯，唔會卡住。
+
 ## 安全
 
 - API 只查詢該 Key 對應嘅套餐，唔會回傳帳號餘額、訂單或其他 Key
@@ -182,6 +225,14 @@ API 嘅 `Access-Control-Allow-Origin` 鎖定為 `https://yuanyuaicloud.cn`，所
 - 唔會被 git 追蹤
 
 ## Changelog
+
+### 2026-12-03 — cc-switch 範本產生器
+
+- 新增 [`docs/cc-switch/`](https://ricehung29.github.io/yuanyuai-quota-skill/cc-switch/)：揀好顯示方式即刻生成 ready-to-paste JS
+- 兩行顯示：回傳兩筆 UsageData，窗口名放 `unit`，卡片見到「次 · 5小時」／「次 · 每週」
+- 剩餘／已用 × 次數／百分比四個組合；`已用` 模式唔回 `remaining`，cc-switch 先會寫「已使用」
+- 加 `--version`、`$YUANYUAI_API_KEY` 環境變數；互動輸入只在 TTY 觸發
+- `test.sh` 加至 5 個 case（新增 env var 路徑，並斷言明文唔會漏出）
 
 ### 2026-12-03 — 密鑰衛生
 

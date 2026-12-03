@@ -29,7 +29,14 @@ out=$(run --check);   ok "$out" "不限量"
 stub '{"success":true,"data":{"name":"l","rateLimit":3000,"windowCalls":750,"realCalls":750,"windowRemain":2250,"expiredTime":-1}}'
 out=$(run --oneline); ok "$out" "(750/3000)"
 
-# 4. api error is reported, not swallowed
+# 4. YUANYUAI_API_KEY env var is used when nothing is saved
+rm -f "$T/.config/peanutking/yuanyuai_key"
+out=$(HOME="$T" PATH="$T/bin:$PATH" YUANYUAI_API_KEY=sk-envabcdefg1234 bash ./yuanyuai-quota.sh --dry-run 2>&1)
+ok "$out" "sk-••••••1234"
+grep -q 'envabcdefg' <<<"$out" && { echo "FAIL: env key leaked in plain"; exit 1; }
+echo "sk-test" > "$T/.config/peanutking/yuanyuai_key"
+
+# 5. api error is reported, not swallowed
 stub '{"success":false,"message":"API Key 无效"}'
 out=$(run --check); ok "$out" "API Key 无效"
 
