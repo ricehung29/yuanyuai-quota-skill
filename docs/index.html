@@ -307,9 +307,33 @@
     </style>
 </head>
 <body>
-<div id="corsNotice" style="display:none;margin:12px auto;max-width:560px;padding:12px 16px;border-radius:12px;font-size:12px;line-height:1.7;background:rgba(217,119,6,0.12);border:1px solid rgba(217,119,6,0.35);color:var(--text);">
-    <strong>此頁喺 GitHub Pages 無法直連 API</strong>（CORS 只允許 <code>yuanyuaicloud.cn</code>）。<br>
-    用本地面板：<code>yuanyuai-quota.sh --serve</code>　·　<a href="cc-switch/" style="color:var(--cyan);">cc-switch 範本產生器 ↗</a>　·　<a href="https://yuanyuaicloud.cn/query-quota" style="color:var(--cyan);">官方面板 ↗</a>
+<div id="corsNotice" style="display:none;margin:12px auto;max-width:640px;padding:14px 16px;border-radius:12px;font-size:12px;line-height:1.75;background:rgba(217,119,6,0.12);border:1px solid rgba(217,119,6,0.35);color:var(--text);">
+    <strong>API 本身冇問題，擋住嘅只係瀏覽器 CORS。</strong><br>
+    <code>/api/query-quota</code> 已經開放（免登入，只要 <code>Authorization: Bearer</code>），
+    但回應固定寫 <code>Access-Control-Allow-Origin: https://yuanyuaicloud.cn</code> ——
+    所以喺呢個網域直接 fetch 一定被瀏覽器攔。三條路，任揀一條：
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px;">
+        <button class="so-btn active" onclick="pnl('paste')" type="button">貼上 curl 結果</button>
+        <button class="so-btn" onclick="pnl('relay')" type="button">本機 relay</button>
+        <button class="so-btn" onclick="pnl('other')" type="button">其他</button>
+    </div>
+    <div id="pnlPaste">
+        喺終端機跑：
+        <pre style="margin:6px 0;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,0.06);overflow:auto;font-size:11.5px;color:var(--text);">curl -s 'https://yuanyuaicloud.cn/api/query-quota' \
+  -H 'Authorization: Bearer YOUR_API_KEY'</pre>
+        將印出嚟嘅 JSON 貼落去，即刻渲染（唔會上傳，key 唔會離開瀏覽器）：
+        <textarea id="pasteBox" rows="3" placeholder='{"success":true,"data":{...}}'
+            style="width:100%;margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid var(--card-border);background:var(--input-bg);color:var(--text);font:11.5px/1.5 ui-monospace,Menlo,monospace;resize:vertical;"></textarea>
+        <button class="so-btn active" onclick="pasteRender()" type="button" style="margin-top:6px;">渲染</button>
+    </div>
+    <div id="pnlRelay" style="display:none">
+        本機跑 <code>yuanyuai-quota.sh --serve</code>，佢會印一條 <code>127.0.0.1</code> 連結。
+        Key 只留喺本機 server，瀏覽器只攞到一次性 token。
+    </div>
+    <div id="pnlOther" style="display:none">
+        <a href="cc-switch/" style="color:var(--cyan);">cc-switch 範本產生器 ↗</a>（喺 cc-switch 卡片直接睇，Rust 發請求唔受 CORS 限制）<br>
+        <a href="https://yuanyuaicloud.cn/query-quota" style="color:var(--cyan);">官方網頁面板 ↗</a>
+    </div>
 </div>
 <div class="container">
 
@@ -497,6 +521,32 @@ function sk(){
 })();
 
 let ld=null;
+
+// 三個 fallback 面板
+function pnl(id){
+    ['paste','relay','other'].forEach(k=>{
+        const el=document.getElementById('pnl'+k[0].toUpperCase()+k.slice(1));
+        if(el)el.style.display=k===id?'':'none';
+    });
+    document.querySelectorAll('#corsNotice .so-btn').forEach(b=>b.classList.remove('active'));
+    const idx={paste:0,relay:1,other:2}[id];
+    const btns=document.querySelectorAll('#corsNotice .so-btn');
+    if(btns[idx])btns[idx].classList.add('active');
+}
+
+// curl 嘅輸出直接貼入嚟：繞過 CORS，key 唔會離開瀏覽器
+function pasteRender(){
+    const box=document.getElementById('pasteBox'), raw=(box.value||'').trim();
+    if(!raw){toast('貼啲 JSON 先');return;}
+    let j;
+    try{j=JSON.parse(raw);}catch(e){toast('唔係有效 JSON：'+e.message);return;}
+    try{
+        if(j.success!==true)throw new Error(j.message||'查詢失敗');
+        ld=j.data; render(j.data);
+        st('lastRefreshPill',new Date().toLocaleTimeString('zh-Hant',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' (貼上)');
+    }catch(e){toast('❌ '+e.message);}
+}
+
 function toast(msg){
     const t=document.getElementById('toast');
     t.textContent=msg; t.classList.add('show');
@@ -526,7 +576,7 @@ async function qq(k){
         const r=await fetch(API+'/api/query-quota',{headers:{'Authorization':'Bearer '+k,'Content-Type':'application/json'}});
         return await r.json();
     }catch(e){
-        throw new Error('瀏覽器被 CORS 封鎖 —— 請用 CLI：yuanyuai-quota.sh --serve');
+        throw new Error('瀏覽器 CORS 攔截（API 本身正常）—— 貼上 curl 結果，或跑 yuanyuai-quota.sh --serve');
     }
 }
 

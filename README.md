@@ -199,7 +199,9 @@ API 嘅 `Access-Control-Allow-Origin` 鎖定為 `https://yuanyuaicloud.cn`，所
 - 只 bind `127.0.0.1`，其他機連唔到
 - Token 每次重開都唔同；`Ctrl+C` 停止
 
-> GitHub Pages 版本仍然保留，但只會顯示提示橫額叫你用 `--serve` 或官方面板。
+> GitHub Pages 版本仍然保留。無法直連時，頁面會提供**貼上 curl 結果**嘅輸入框 —— 喺終端機跑一次
+> `curl 'https://yuanyuaicloud.cn/api/query-quota' -H 'Authorization: Bearer YOUR_API_KEY'`，
+> 將印出嘅 JSON 貼落去就即刻渲染（key 唔會離開瀏覽器）；另外亦有 `--serve` 同官方面板兩條路。
 
 ## Key 來源
 
