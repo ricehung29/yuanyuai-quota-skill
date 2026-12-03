@@ -230,17 +230,17 @@ const TPL = String.raw`({
       if (r) s += " · " + fmt(r) + " 重置";
       return s;
     };
-    var detail = [
-      RATE > 0 ? line("5小時", W_USED, RATE, W_LEFT, d.nextWindowReset) : "",
-      K_LIMIT > 0 ? line("每週", K_USED, K_LIMIT, K_LEFT, d.nextWeeklyReset) : "",
-      d.expiredTime != null && d.expiredTime !== -1
-        ? "到期 " + fmt(d.expiredTime) + (expired ? "（已過期）" : "") : "",
-      d.group || ""
-    ].filter(Boolean).join("\n");
+    var winDetail = RATE > 0
+      ? line("5小時", W_USED, RATE, W_LEFT, d.nextWindowReset) : "";
+    var wkDetail = K_LIMIT > 0
+      ? line("每週", K_USED, K_LIMIT, K_LEFT, d.nextWeeklyReset) : "";
+    var expiry = d.expiredTime != null && d.expiredTime !== -1
+      ? "到期 " + fmt(d.expiredTime) + (expired ? "（已過期）" : "") : "";
+    var group = d.group || "";
 
     var isPct = VALUE.indexOf("percent") >= 0;
     var isUsed = VALUE.indexOf("used") >= 0;
-    var make = function (name, limit, usedValue, leftValue) {
+    var make = function (name, limit, usedValue, leftValue, ownDetail) {
       if (!(limit > 0)) return null;
       // 卡片唔認 planName：窗口名要放入 unit 先會印到出嚟
       var row = {
@@ -248,7 +248,8 @@ const TPL = String.raw`({
         isValid: !expired,
         invalidMessage: expired ? "已過期" : undefined,
         unit: (isPct ? "%" : "次") + " · " + name,
-        extra: detail
+        // 每行自己嘅 detail 放最前：cc-switch 會 join 所有行，共用一段會重複又好易睇錯
+        extra: [ownDetail, winDetail, wkDetail, expiry, group].filter(Boolean).join("\n")
       };
       if (isUsed) {
         // 唔俾 remaining，cc-switch 先會寫「已使用」而唔係「餘額」
@@ -264,11 +265,11 @@ const TPL = String.raw`({
 
     var out = [];
     if (ROWS !== "weekly") {
-      var w = make("5小時", RATE, W_USED, W_LEFT);
+      var w = make("5小時", RATE, W_USED, W_LEFT, winDetail);
       if (w) out.push(w);
     }
     if (ROWS !== "window") {
-      var k = make("每週", K_LIMIT, K_USED, K_LEFT);
+      var k = make("每週", K_LIMIT, K_USED, K_LEFT, wkDetail);
       if (k) out.push(k);
     }
     if (out.length === 0) {
@@ -277,7 +278,7 @@ const TPL = String.raw`({
         invalidMessage: expired ? "已過期" : undefined,
         planName: d.name || d.group || "YuanyuAI",
         unit: "次 · 不限量",
-        extra: detail
+        extra: [winDetail, wkDetail, expiry, group].filter(Boolean).join("\n")
       }];
     }
     return out;
