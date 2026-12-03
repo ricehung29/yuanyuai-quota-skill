@@ -87,6 +87,15 @@ Content-Type: application/json
 
 Key 只留喺本機 server，瀏覽器只拿到一次性 token；只 bind `127.0.0.1`。
 
+## cc-switch 用量範本
+
+`docs/cc-switch/yuanyuai-quota.js` 可以直接貼落 cc-switch「用量查詢 → 自訂範本」。
+
+- 端點：`GET {{baseUrl}}/api/query-quota`（YuanyuAI 冇 `/api/usage`）
+- `{{baseUrl}}` = `https://yuanyuaicloud.cn`，`{{apiKey}}` = 使用者 Key
+- 額度條取本週 / 本窗口之中較緊嘅一個，單位「次」
+- `extra` 列出兩邊用量、重置時間、到期時間
+
 ## Key 儲存位置
 
 - 路徑: `~/.config/peanutking/yuanyuai_key`

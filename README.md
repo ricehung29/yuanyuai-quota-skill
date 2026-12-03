@@ -134,6 +134,26 @@ Claude Code 會自動由 `.claude/skills/<name>/SKILL.md` 載入，用 `/yuanyua
 ./test.sh   # 用 stub curl 跑 4 個 case，唔會打真 API
 ```
 
+## cc-switch 用量查詢範本
+
+cc-switch 嘅「用量查詢 → 自訂範本」可以直接用本 repo 嘅 `/api/query-quota`：
+
+1. 範本選 **自訂**
+2. 貼上 [`docs/cc-switch/yuanyuai-quota.js`](docs/cc-switch/yuanyuai-quota.js) 嘅內容
+3. `{{baseUrl}}` = `https://yuanyuaicloud.cn`，`{{apiKey}}` = 你嘅 Key
+4. 逾時 10 秒，查詢間隔 1 分鐘（官方建議 30 秒亦可）
+
+顯示邏輯：
+
+| 欄位 | 值 |
+|---|---|
+| `remaining` / `total` | 揀本週同本窗口之中**較緊**嘅一個做額度條 |
+| `unit` | `次` |
+| `extra` | 本週 + 本窗口用量、百分比、重置時間、到期時間、套餐名 |
+| `isValid` | `expiredTime` 已過 → `false`，並顯示 `已過期` |
+
+唔用 `/api/usage`（POST）—— YuanyuAI 冇嗰個端點，只認 `GET /api/query-quota`。
+
 ## Web UI
 
 官方面板：[`https://yuanyuaicloud.cn/query-quota`](https://yuanyuaicloud.cn/query-quota)
