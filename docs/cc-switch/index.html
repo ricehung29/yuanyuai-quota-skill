@@ -97,11 +97,11 @@ footer a{color:var(--muted)}
             <label class="opt"><input type="radio" name="value" value="left-percent"><span>剩餘 · 百分比
               <small>餘額 93.60 % · 5小時</small></span></label>
             <label class="opt"><input type="radio" name="value" value="used-count"><span>已用 · 次數
-              <small>已使用：32.00 次 · 5小時 · 條按已用畫</small></span></label>
+              <small>已使用：32.00 次 · 5小時（條會一直滿 — cc-switch 限制）</small></span></label>
             <label class="opt"><input type="radio" name="value" value="used-percent"><span>已用 · 百分比
-              <small>已使用：6.40 % · 5小時</small></span></label>
+              <small>已使用：6.40 % · 5小時（條會一直滿 — cc-switch 限制）</small></span></label>
           </div>
-          <p class="hint">進度條同數字用同一個口徑：揀「已用」就條按已用畫，5小時用爆 500/500 係正常；想條唔爆就揀「剩餘」。</p>
+          <p class="hint">cc-switch 嘅卡片只有兩種寫法：有 <code>remaining</code> 就寫「餘額 X」，冇就寫「已使用：X」。而進度條一律用 <code>remaining/total</code> 畫 —— 所以揀「已用」嗰陣條冇 remaining 可用，會一直滿。想條有意思就揀「剩餘」，已用嘅數字睇下面幾行。</p>
         </div>
 
         <h2>2 · 顯示邊幾行</h2>
@@ -158,8 +158,8 @@ footer a{color:var(--muted)}
           <li><code>ROWS</code> — <code>both</code> / <code>window</code> / <code>weekly</code></li>
         </ol>
         <p class="hint">改完即刻生效。progress bar 一定係 cc-switch 用 <code>remaining/total</code> 計出來，冇得直接指定顏色；
-        cc-switch 淨係按條嘅長度上色：填滿綠、20% 以下橙、0% 紅。揀「已用」嗰陣範本會反轉 <code>remaining</code>，
-        所以條嘅長度就係用量。想要兩行唔同色，唯一方法是改 cc-switch 自己嘅 quotaDisplay 設定。</p>
+        cc-switch 淨係按條嘅長度上色：填滿綠、20% 以下橙、0% 紅。要條有意思就揀「剩餘」——
+        揀「已用」時範本要收起 <code>remaining</code> 先會寫「已使用」，代價係條無 data 可用、一直滿。</p>
       </div>
     </div>
 
@@ -255,12 +255,9 @@ const TPL = String.raw`({
         extra: [ownDetail, winDetail, wkDetail, expiry, group].filter(Boolean).join("\n")
       };
       if (isUsed) {
-        // 唔俾 remaining，cc-switch 先會寫「已使用」而唔係「餘額」
+        // cc-switch 的卡片：有 remaining 就寫「餘額」，冇就寫「已使用」。
+        // 所以「已用」模式一定要收起 remaining —— 代價是條會畫滿（它用 remaining/total 畫）。
         row.used = isPct ? Number(ratio(usedValue, limit).toFixed(1)) : usedValue;
-        // 進度條 = remaining/total。想條跟「已用」走，就要反轉：
-        // remaining = limit - used，total = limit，條就係 used/limit。
-        row.remaining = isPct ? Number((100 - ratio(usedValue, limit)).toFixed(1))
-                              : Math.max(0, limit - usedValue);
         row.total = isPct ? 100 : limit;
       } else {
         row.remaining = isPct ? Number(ratio(leftValue, limit).toFixed(1)) : leftValue;
