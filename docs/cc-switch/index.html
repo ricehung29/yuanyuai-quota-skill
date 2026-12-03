@@ -89,18 +89,19 @@ footer a{color:var(--muted)}
 
     <div>
       <div class="panel">
-        <h2>1 · 卡片數字</h2>
+        <h2>1 · 卡片數字（同時決定進度條）</h2>
         <div class="field">
           <div class="opts">
             <label class="opt"><input type="radio" name="value" value="left-count" checked><span>剩餘 · 次數
-              <small>餘額 468.00 次 · 5小時</small></span></label>
+              <small>餘額 468.00 次 · 5小時 · 條按剩餘畫</small></span></label>
             <label class="opt"><input type="radio" name="value" value="left-percent"><span>剩餘 · 百分比
               <small>餘額 93.60 % · 5小時</small></span></label>
             <label class="opt"><input type="radio" name="value" value="used-count"><span>已用 · 次數
-              <small>已使用：32.00 次 · 5小時（唔會寫「餘額」）</small></span></label>
+              <small>已使用：32.00 次 · 5小時 · 條按已用畫</small></span></label>
             <label class="opt"><input type="radio" name="value" value="used-percent"><span>已用 · 百分比
               <small>已使用：6.40 % · 5小時</small></span></label>
           </div>
+          <p class="hint">進度條同數字用同一個口徑：揀「已用」就條按已用畫，5小時用爆 500/500 係正常；想條唔爆就揀「剩餘」。</p>
         </div>
 
         <h2>2 · 顯示邊幾行</h2>
@@ -156,7 +157,9 @@ footer a{color:var(--muted)}
           <li><code>VALUE</code> — <code>left-count</code> / <code>left-percent</code> / <code>used-count</code> / <code>used-percent</code></li>
           <li><code>ROWS</code> — <code>both</code> / <code>window</code> / <code>weekly</code></li>
         </ol>
-        <p class="hint">改完即刻生效，唔需要再返呢頁。想改「餘額／已使用」呢個字就改 VALUE；cc-switch 的設定「額度顯示」對自訂腳本冇效。</p>
+        <p class="hint">改完即刻生效。progress bar 一定係 cc-switch 用 <code>remaining/total</code> 計出來，冇得直接指定顏色；
+        cc-switch 淨係按條嘅長度上色：填滿綠、20% 以下橙、0% 紅。揀「已用」嗰陣範本會反轉 <code>remaining</code>，
+        所以條嘅長度就係用量。想要兩行唔同色，唯一方法是改 cc-switch 自己嘅 quotaDisplay 設定。</p>
       </div>
     </div>
 
@@ -254,7 +257,11 @@ const TPL = String.raw`({
       if (isUsed) {
         // 唔俾 remaining，cc-switch 先會寫「已使用」而唔係「餘額」
         row.used = isPct ? Number(ratio(usedValue, limit).toFixed(1)) : usedValue;
-        row.total = limit;
+        // 進度條 = remaining/total。想條跟「已用」走，就要反轉：
+        // remaining = limit - used，total = limit，條就係 used/limit。
+        row.remaining = isPct ? Number((100 - ratio(usedValue, limit)).toFixed(1))
+                              : Math.max(0, limit - usedValue);
+        row.total = isPct ? 100 : limit;
       } else {
         row.remaining = isPct ? Number(ratio(leftValue, limit).toFixed(1)) : leftValue;
         row.total = isPct ? 100 : limit;
@@ -294,22 +301,23 @@ function gen(o) {
   return TPL.replace('"__VALUE__"', JSON.stringify(o.value))
             .replace('"__ROWS__"', JSON.stringify(o.rows));
 }
-function preview(code) {
+function preview(code, o) {
   var out;
   try { out = eval(code).extractor(SAMPLE); }
   catch (e) { $("#pvBal").innerHTML = '<span class="err">' + e.message + "</span>"; return; }
-  $("#pvBal").innerHTML = out.map(function (o) {
-    var num = typeof o.remaining === "number" ? o.remaining : o.used;
-    var prefix = typeof o.remaining === "number" ? "餘額" : "已使用：";
+  var isUsed = o.value.indexOf("used") >= 0;
+  $("#pvBal").innerHTML = out.map(function (row) {
+    var num = isUsed ? row.used : row.remaining;
+    var prefix = isUsed ? "已使用：" : "餘額";
     return '<div class="card-bal">' + prefix + " <b>" +
-      (typeof num === "number" ? num.toFixed(2) : "—") + "</b> " + (o.unit || "") + "</div>";
+      (typeof num === "number" ? num.toFixed(2) : "—") + "</b> " + (row.unit || "") + "</div>";
   }).join("");
   $("#pvExtra").textContent = (out[0] && out[0].extra) || "";
 }
 function update() {
   var o = opts(), code = gen(o);
   $("#out").textContent = code;
-  preview(code);
+  preview(code, o);
   var q = new URLSearchParams(location.search);
   q.set("value", o.value); q.set("rows", o.rows);
   history.replaceState(null, "", "?" + q.toString());
