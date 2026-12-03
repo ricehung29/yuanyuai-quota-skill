@@ -138,19 +138,16 @@ Claude Code 會自動由 `.claude/skills/<name>/SKILL.md` 載入，用 `/yuanyua
 
 cc-switch 嘅「用量查詢 → 自訂範本」可以直接用本 repo 嘅 `/api/query-quota`：
 
-1. 範本選 **自訂**
-2. 貼上 [`docs/cc-switch/yuanyuai-quota.js`](docs/cc-switch/yuanyuai-quota.js) 嘅內容
+1. 去 [`cc-switch/` 範本產生器](https://ricehung29.github.io/yuanyuai-quota-skill/cc-switch/) 揀好顯示方式
+2. 複製生成出嘅 JS，貼入範本（揀 **自訂**）
 3. `{{baseUrl}}` = `https://yuanyuaicloud.cn`，`{{apiKey}}` = 你嘅 Key
 4. 逾時 10 秒，查詢間隔 1 分鐘（官方建議 30 秒亦可）
 
-顯示邏輯：
+cc-switch 嘅卡片淨係印 `unit` + 一個數字；`planName` / `extra` 唔會印喺卡片上面（extra 淨係喺懸停提示）。
+所以範本會回傳**兩筆資料**（5小時、每週各一筆），並將窗口名放入 `unit`，卡片先會見到「次 · 5小時」同「次 · 每週」兩行。
 
-| 欄位 | 值 |
-|---|---|
-| `remaining` / `total` | 揀本週同本窗口之中**較緊**嘅一個做額度條 |
-| `unit` | `次` |
-| `extra` | 本週 + 本窗口用量、百分比、重置時間、到期時間、套餐名 |
-| `isValid` | `expiredTime` 已過 → `false`，並顯示 `已過期` |
+可以揀：剩餘 / 已用 × 次數 / 百分比，以及顯示邊幾行。`已用` 模式唔回傳 `remaining`，
+cc-switch 先會寫「已使用：」而唔係「餘額」。到期同兩邊詳情放喺 `extra`。
 
 唔用 `/api/usage`（POST）—— YuanyuAI 冇嗰個端點，只認 `GET /api/query-quota`。
 

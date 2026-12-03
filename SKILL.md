@@ -89,12 +89,13 @@ Key 只留喺本機 server，瀏覽器只拿到一次性 token；只 bind `127.0
 
 ## cc-switch 用量範本
 
-`docs/cc-switch/yuanyuai-quota.js` 可以直接貼落 cc-switch「用量查詢 → 自訂範本」。
+去 `https://ricehung29.github.io/yuanyuai-quota-skill/cc-switch/` 揀好顯示方式，複製生成出嘅 JS，
+貼落 cc-switch「用量查詢 → 自訂範本」。
 
 - 端點：`GET {{baseUrl}}/api/query-quota`（YuanyuAI 冇 `/api/usage`）
 - `{{baseUrl}}` = `https://yuanyuaicloud.cn`，`{{apiKey}}` = 使用者 Key
-- 額度條取本週 / 本窗口之中較緊嘅一個，單位「次」
-- `extra` 列出兩邊用量、重置時間、到期時間
+- 卡片只印 `unit` + 一個數字：範本回傳兩筆資料（5小時、每週），窗口名放入 `unit` 先見到標籤
+- 可揀剩餘 / 已用 × 次數 / 百分比；`已用` 模式唔回 `remaining`，否則 cc-switch 寫「餘額」
 
 ## Key 儲存位置
 
